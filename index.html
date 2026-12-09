@@ -379,6 +379,10 @@ a.ch-ticket.t-on::after { content: " ↗" !important; color: inherit; }
 .ch-deals li:first-child { border-top: 0; padding-top: 0; }
 .ch-deals .d-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
 .ch-deals .d-meta b { color: var(--color-fg); }
+.ch-deals ul:not(.show-common) li.is-common { display: none; }
+.ch-deals li.d-more, .ch-deals li.d-more:first-child { border: 0; padding: 0; background: none; }
+.ch-deals li.d-more button { font: inherit; font-size: var(--cds-font-size-caption); width: 100%; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px dashed var(--color-border-line); background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+.ch-deals li.d-more button:hover { color: var(--color-fg); border-color: var(--color-fg-muted); }
 .deal-pill { display: inline-block; white-space: nowrap; font-size: var(--cds-font-size-caption); font-weight: 700; color: #052e16; background: #4ade80; border-radius: 999px; padding: 0 8px; margin-left: 4px; vertical-align: 1px; cursor: help; }
 .ch-table tr:has(td.is-deal) { background: color-mix(in srgb, #22c55e 9%, transparent); }
 .ch-table tr:has(td.is-deal) td:first-child { box-shadow: inset 3px 0 0 #22c55e; }
@@ -1160,7 +1164,7 @@ function drawDeals(rows) {
   CG.dealProducts = rows.filter((r) => dealLive(r) && dealOf(r, true)).map(anProduct).filter(Boolean).map(anDesc);
   CG.deals = deals.map(({ r, d }) => ({ headline: r.headline, game: r.game, where: r.where, url: r.url, price: d.price, msrp: d.msrp, label: d.label, cls: d.cls, limit: d.limit, room: d.room, market: d.market, tier: d.tier, tier_name: d.t.name, pill: dealPill(d, false), source: r.source || 'news' }));
   list.replaceChildren(...deals.map(({ r, d }) => {
-    const li = el('li', 'has-tier t-' + d.tier);
+    const li = el('li', 'has-tier t-' + d.tier + (d.t.name === 'Common' ? ' is-common' : ''));
     const hits = linkHL(li, r.headline, r.url, r.game);
     const meta = el('div', 'd-meta');
     meta.appendChild(el('span', 'tier-badge t-' + d.tier, d.t.name));
@@ -1176,8 +1180,18 @@ function drawDeals(rows) {
     const tg = kwTags(hits); if (tg) li.appendChild(tg);
     return li;
   }));
+  // Common deals (at market or under $5 off) are folded behind a button so the better tiers stand out.
+  const nCommon = deals.filter((x) => x.d.t.name === 'Common').length, nBetter = deals.length - nCommon;
+  if (!nBetter) window.__cgCommon = true;
+  list.classList.toggle('show-common', !!window.__cgCommon);
+  if (nCommon && nBetter) {
+    const more = el('li', 'd-more'), btn = el('button', null, window.__cgCommon ? 'Hide ' + nCommon + ' Common deals' : 'Show ' + nCommon + ' more · Common deals (at market or less than $5 under)');
+    btn.type = 'button'; btn.setAttribute('aria-expanded', String(!!window.__cgCommon));
+    btn.addEventListener('click', () => { window.__cgCommon = !window.__cgCommon; drawDeals(rows); });
+    more.appendChild(btn); list.appendChild(more);
+  }
   sec.hidden = deals.length === 0;
-  const nd = root.querySelector('#nav-deals'); if (nd) { nd.hidden = deals.length === 0; nd.textContent = '🔥 ' + deals.length; }
+  const nd = root.querySelector('#nav-deals'); if (nd) { nd.hidden = deals.length === 0; nd.textContent = '🔥 ' + (nBetter || deals.length); nd.title = deals.length + ' deals' + (nBetter ? ', ' + nCommon + ' of them Common' : ''); }
 }
 
 // ---- Analytics: Top 20 most talked-about products ----
