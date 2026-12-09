@@ -294,6 +294,11 @@ a.ch-ticket.t-on::after { content: " ↗" !important; color: inherit; }
 .ch-field select { min-width: 12rem; }
 .ch-field select:focus, .ch-field input:focus { outline: 2px solid var(--color-fg-muted); outline-offset: 1px; }
 .ch-shows-bar .ch-seg { margin: 0; }
+.ch-fbar .ch-field select { min-width: 9.5rem; }
+.ch-fcount { margin: 0 0 var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ch-fcount b { color: var(--color-fg); }
+.ch-fcount button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin-left: 8px; text-decoration: underline; cursor: pointer; }
+@media (max-width: 640px) { .ch-fbar .ch-field { flex: 1 1 8.5rem; min-width: 0; } .ch-fbar .ch-field select { min-width: 0; } }
 .ch-shows-wait:not([hidden]) { display: block; }
 .ch-months[hidden], .ch-legend[hidden] { display: none; }
 .ch-shows .sh-hit { background: color-mix(in srgb, #facc15 30%, transparent); border-radius: 2px; }
@@ -670,9 +675,16 @@ a.ch-ticket.t-on::after { content: " ↗" !important; color: inherit; }
     <article class="ch-card acc-lgs" id="other-news">
       <h2>Game stores &amp; other drops <span class="ch-badge">Preorders · small markup</span></h2>
       <p class="ch-why">Game-store preorders and finds, premium items, resale and imports, newest first.</p>
+      <div class="ch-shows-bar ch-fbar" id="st-bar">
+        <label class="ch-field"><span>Game</span><select class="cg-game" aria-label="Game"></select></label>
+        <label class="ch-field"><span>Store</span><select id="st-store" aria-label="Store"></select></label>
+        <div class="ch-seg" id="st-kind" role="group" aria-label="Listing type"><button type="button" data-v="all">All</button><button type="button" data-v="pre">Preorders</button><button type="button" data-v="stock">In stock</button></div>
+        <div class="ch-seg" id="st-out" role="group" aria-label="Sold out items"><button type="button" data-v="hide">Hide sold out</button><button type="button" data-v="show">Show all</button></div>
+      </div>
+      <p class="ch-fcount" id="st-count"></p>
       <div class="ch-xscroll">
       <table class="ch-table" id="other-table" data-source="news" data-row-key="headline"><thead><tr><th data-field="headline">What</th><th data-field="game">Game</th><th data-field="where">Where</th><th data-field="at">Posted</th></tr></thead><tbody></tbody></table>
-      <div class="ch-empty" hidden>Nothing else for this game.</div>
+      <div class="ch-empty" hidden>Nothing matches these filters.</div>
       </div>
     </article>
   </div>
@@ -692,6 +704,13 @@ a.ch-ticket.t-on::after { content: " ↗" !important; color: inherit; }
     <section id="conventions">
       <h2 class="ch-section-title">Conventions &amp; big events</h2>
       <p class="ch-section-sub">Big conventions and championships — next up first. Every date is checked against 2–3 sources (hover the Checked badge). Ticket links go to the official page; nothing is bought for you.</p>
+      <div class="ch-shows-bar ch-fbar" id="ev-bar">
+        <label class="ch-field"><span>Game</span><select class="cg-game" aria-label="Game"></select></label>
+        <label class="ch-field"><span>Series</span><select id="ev-series" aria-label="Event series"></select></label>
+        <label class="ch-field"><span>Where</span><select id="ev-where" aria-label="State or country"></select></label>
+        <div class="ch-seg" id="ev-past" role="group" aria-label="Past events"><button type="button" data-v="up">Upcoming</button><button type="button" data-v="all">Include past</button></div>
+      </div>
+      <p class="ch-fcount" id="ev-count"></p>
       <div class="ch-legend" style="margin: 0 0 var(--cds-gap-md);">
         <span style="--acc: var(--ev-bandai)"><i class="ch-dot"></i>Bandai Card Fest</span>
         <span style="--acc: var(--ev-cac)"><i class="ch-dot"></i>Collect-A-Con</span>
@@ -705,7 +724,7 @@ a.ch-ticket.t-on::after { content: " ↗" !important; color: inherit; }
       <div class="ch-card" style="--acc: var(--color-border-line);">
         <div class="ch-scroll" style="max-height: 30rem;">
           <table class="ch-table ch-events" id="events-table" data-source="events" data-row-key="name"><thead><tr><th data-field="start">When</th><th data-field="name">Event</th><th data-field="series" class="ch-hide-narrow">Series</th><th data-field="city">Where</th><th data-field="venue" class="ch-hide-narrow">Venue</th><th data-field="games" class="ch-hide-narrow">TCGs</th><th data-field="tickets">Tickets</th><th data-field="verified">Checked</th><th data-field="highlights">Promos &amp; drops</th><th data-field="notes" class="ch-hide-narrow">Notes</th></tr></thead><tbody></tbody></table>
-          <div class="ch-empty" hidden>No events for this game.</div>
+          <div class="ch-empty" hidden>No events match these filters.</div>
         </div>
       </div>
     </section>
@@ -1330,7 +1349,27 @@ root.querySelector('#nav').addEventListener('click', (e) => {
 (() => {
   const pick = root.querySelector('#game-pick');
   pick.addEventListener('change', () => dash.setParams({ game: pick.value }));
+  root.querySelectorAll('select.cg-game').forEach((s) => { s.innerHTML = pick.innerHTML; s.addEventListener('change', () => dash.setParams({ game: s.value })); });
+  const sel = (id, key) => root.querySelector(id).addEventListener('change', (e) => dash.setParams({ [key]: e.target.value }));
+  const seg = (id, key) => root.querySelectorAll(id + ' button').forEach((b) => b.addEventListener('click', () => dash.setParams({ [key]: b.dataset.v })));
+  sel('#st-store', 'st'); seg('#st-kind', 'sk'); seg('#st-out', 'so');
+  sel('#ev-series', 'es'); sel('#ev-where', 'ew'); seg('#ev-past', 'ep');
+  root.addEventListener('click', (e) => { const b = e.target.closest('button[data-clear]'); if (!b) return; dash.setParams(b.dataset.clear === 'st' ? { game: 'all', st: 'all', sk: 'all', so: 'hide' } : { game: 'all', es: 'all', ew: 'all', ep: 'up' }); });
 })();
+// Fill a filter <select> with "label (count)" options, keeping the current pick even when it has no rows.
+function fillSelect(selEl, allLabel, counts, cur) {
+  const keys = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b));
+  if (cur !== 'all' && !counts.has(cur)) keys.push(cur);
+  selEl.replaceChildren(...[['all', allLabel]].concat(keys.map((k) => [k, k + ' (' + (counts.get(k) || 0) + ')'])).map(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; }));
+  selEl.value = cur;
+}
+function setSeg(id, cur) { root.querySelectorAll(id + ' button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === cur))); }
+function setFCount(id, shown, total, word, extra, key, active) {
+  const p = root.querySelector(id); p.replaceChildren();
+  const b = document.createElement('b'); b.textContent = String(shown); p.appendChild(b);
+  p.appendChild(document.createTextNode((shown === total ? ' ' : ' of ' + total + ' ') + word + (extra ? ' · ' + extra : '')));
+  if (active) { const c = document.createElement('button'); c.type = 'button'; c.dataset.clear = key; c.textContent = 'Clear filters'; p.appendChild(c); }
+}
 // Back to top on long pages (phones)
 (() => {
   const top = root.querySelector('#to-top');
@@ -1481,6 +1520,7 @@ dash.onData(() => {
   const pick = root.querySelector('#game-pick');
   pick.value = GAME_LABEL[game] ? game : 'all'; pick.classList.toggle('on', pick.value !== 'all');
   if (GAME_LABEL[game]) pick.style.setProperty('--c', TCG_COLOR[GAME_LABEL[game]]); else pick.style.removeProperty('--c');
+  root.querySelectorAll('select.cg-game').forEach((s) => { s.value = pick.value; });
   const setCount = (k, n, word) => { const c = root.querySelector('[data-count="' + k + '"]'); if (c) c.textContent = n == null ? '' : d3.format(',')(n) + ' ' + word; };
   root.querySelectorAll('button.ch-chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.channel === channel)));
   drawWindows();
@@ -1549,7 +1589,17 @@ dash.onData(() => {
     fillTable(root.querySelector('#bigbox-table'), all.filter((r) => r.channel === 'Big-box'), [
       headline, typ, (r) => storeCell(r.where, 'ch-hide-narrow'), posted,
     ]);
-    fillTable(root.querySelector('#other-table'), all.filter((r) => !['Official', 'Big-box', 'Drawing'].includes(r.channel)), [
+    const others = all.filter((r) => !['Official', 'Big-box', 'Drawing'].includes(r.channel));
+    const stCur = p.st || 'all', skCur = ['pre', 'stock'].includes(p.sk) ? p.sk : 'all', soCur = p.so === 'show' ? 'show' : 'hide';
+    const isGone = (r) => /sold out|listing removed|no longer available|unavailable/i.test(r.headline || '');
+    const kindOk = (r) => skCur === 'all' || (skCur === 'pre' ? r.type === 'Preorder' : (r.type === 'In stock' || r.type === 'Restock'));
+    const stBase = others.filter((r) => kindOk(r) && (soCur === 'show' || !isGone(r)));
+    fillSelect(root.querySelector('#st-store'), 'All stores', d3.rollup(stBase, (v) => v.length, (r) => r.where || 'Other'), stCur);
+    setSeg('#st-kind', skCur); setSeg('#st-out', soCur);
+    const stRows = stBase.filter((r) => stCur === 'all' || (r.where || 'Other') === stCur);
+    const goneN = soCur === 'hide' ? others.filter((r) => kindOk(r) && (stCur === 'all' || (r.where || 'Other') === stCur) && isGone(r)).length : 0;
+    setFCount('#st-count', stRows.length, others.length, 'listings', goneN ? goneN + ' sold out hidden' : '', 'st', game !== 'all' || stCur !== 'all' || skCur !== 'all' || soCur !== 'hide');
+    fillTable(root.querySelector('#other-table'), stRows, [
       headline, (r) => tcgCell(r.game), (r) => storeCell(r.where), posted,
     ]);
 
@@ -1590,9 +1640,18 @@ dash.onData(() => {
       return { r, s, e, past, now };
     }).sort((a, b) => (a.past - b.past) || (a.past ? b.s - a.s : a.s - b.s));
     setCount('events', evs.filter((x) => !x.past).length, 'upcoming');
+    const esCur = p.es || 'all', ewCur = p.ew || 'all', epCur = p.ep === 'all' ? 'all' : 'up';
+    const evPlace = (r) => (r.city || '').split(', ').pop() || 'TBA';
+    const evTime = evs.filter((x) => epCur === 'all' || !x.past);
+    fillSelect(root.querySelector('#ev-series'), 'All series', d3.rollup(evTime.filter((x) => ewCur === 'all' || evPlace(x.r) === ewCur), (v) => v.length, (x) => x.r.series), esCur);
+    fillSelect(root.querySelector('#ev-where'), 'Anywhere', d3.rollup(evTime.filter((x) => esCur === 'all' || x.r.series === esCur), (v) => v.length, (x) => evPlace(x.r)), ewCur);
+    setSeg('#ev-past', epCur);
+    const evShow = evTime.filter((x) => (esCur === 'all' || x.r.series === esCur) && (ewCur === 'all' || evPlace(x.r) === ewCur));
+    const pastN = epCur === 'up' ? evs.filter((x) => x.past).length : 0;
+    setFCount('#ev-count', evShow.length, evs.length, 'events', pastN ? pastN + ' past hidden' : '', 'ev', game !== 'all' || esCur !== 'all' || ewCur !== 'all' || epCur !== 'up');
     const tbody = root.querySelector('#events-table tbody');
     tbody.replaceChildren();
-    evs.forEach(({ r, s, e, past, now }) => {
+    evShow.forEach(({ r, s, e, past, now }) => {
       const tr = document.createElement('tr');
       if (past) tr.className = 'ev-past'; else if (now) tr.className = 'ev-now';
       tr.style.setProperty('--ev', EV_COLOR[r.series] || 'var(--color-border-line)');
@@ -1617,8 +1676,8 @@ dash.onData(() => {
       tbody.appendChild(tr);
     });
     const tbl = root.querySelector('#events-table');
-    tbl.hidden = evs.length === 0;
-    tbl.parentElement.querySelector(':scope > .ch-empty').hidden = evs.length !== 0;
+    tbl.hidden = evShow.length === 0;
+    tbl.parentElement.querySelector(':scope > .ch-empty').hidden = evShow.length !== 0;
   }
 
   // Card shows — rendered on its own (no full-page redraw), loaded only when scrolled near
