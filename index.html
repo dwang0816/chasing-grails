@@ -380,6 +380,16 @@ a.ch-ticket.t-on::after { content: " ↗" !important; color: inherit; }
 .ch-deals .d-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
 .ch-deals .d-meta b { color: var(--color-fg); }
 .ch-deals ul:not(.show-common) li.is-common { display: none; }
+.ch-deals li.d-none, .ch-deals li.d-none:first-child { border: 0; padding: 4px 0; background: none; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.ch-hm { margin: 0 0 var(--cds-gap-md); }
+.ch-hm .ch-fbar { align-items: center; }
+.ch-hm-kinds { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ch-hm-kinds > span { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-right: 2px; }
+.ch-kchip { font: inherit; font-size: var(--cds-font-size-caption); font-weight: 600; padding: 4px 12px; border-radius: 999px; cursor: pointer; color: color-mix(in srgb, var(--k) 80%, var(--color-fg)); background: color-mix(in srgb, var(--k) 10%, transparent); border: 1px solid color-mix(in srgb, var(--k) 45%, transparent); }
+.ch-kchip .n { font-weight: 400; opacity: .75; margin-left: 4px; }
+.ch-kchip[aria-pressed="true"] { background: var(--k); color: #0b0b0c; border-color: var(--k); }
+.ch-kchip:disabled { opacity: .4; cursor: default; }
+@media (max-width: 640px) { .ch-kchip { min-height: 36px; padding: 6px 12px; } .ch-hm .ch-field { flex: 1 1 100%; } }
 .ch-deals li.d-more, .ch-deals li.d-more:first-child { border: 0; padding: 0; background: none; }
 .ch-deals li.d-more button { font: inherit; font-size: var(--cds-font-size-caption); width: 100%; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px dashed var(--color-border-line); background: transparent; color: var(--color-fg-muted); cursor: pointer; }
 .ch-deals li.d-more button:hover { color: var(--color-fg); border-color: var(--color-fg-muted); }
@@ -566,6 +576,13 @@ a.ch-ticket.t-on::after { content: " ↗" !important; color: inherit; }
   </nav>
 
   <div class="ch-page" data-page="home" hidden>
+    <div class="ch-hm" id="hm">
+      <div class="ch-shows-bar ch-fbar">
+        <div class="ch-hm-kinds" id="hm-kind" role="group" aria-label="Filter by highlight"><span>Show only:</span><button type="button" class="ch-kchip" data-v="set" style="--k:#38bdf8">Main set</button><button type="button" class="ch-kchip" data-v="extra" style="--k:#a78bfa">Extra / special booster</button><button type="button" class="ch-kchip" data-v="premium" style="--k:#fbbf24">Premium &amp; collector</button><button type="button" class="ch-kchip" data-v="limited" style="--k:#f472b6">Limited drop</button><button type="button" class="ch-kchip" data-v="event" style="--k:#34d399">Event</button></div>
+        <label class="ch-field"><span>Product type</span><select id="hm-prod" aria-label="Product type"></select></label>
+      </div>
+      <p class="ch-fcount" id="hm-count"></p>
+    </div>
     <section class="ch-deals" id="deals" hidden data-source="news">
       <div class="ch-deals-head">🔥 Deals <span class="sub">from the news and a sweep of every saved store · never above the TCGplayer market price (or the lowest eBay listing) · only while still available and seen in the last 3 days (big-box restocks: 24 hours) · hot = a Top 10 product on Analytics, or market at least 1.5× MSRP</span></div>
       <div class="tier-legend"><span><span class="tier-badge t-god">God</span> below MSRP on a hot item</span><span><span class="tier-badge t-legendary">Legendary</span> below MSRP</span><span><span class="tier-badge t-epic">Epic</span> at MSRP or up to 10% over</span><span><span class="tier-badge t-rare">Rare</span> 15%+ under market</span><span><span class="tier-badge t-uncommon">Uncommon</span> $5+ under market</span><span><span class="tier-badge t-common">Common</span> at market or less than $5 under</span></div>
@@ -576,7 +593,7 @@ a.ch-ticket.t-on::after { content: " ↗" !important; color: inherit; }
       <p class="ch-why">Official releases and events with a date ahead, soonest first. Full history is on the <a href="#/official">Official</a> page.</p>
       <div class="ch-coming-scroll">
         <table class="ch-table" id="coming-table" data-source="news" data-row-key="headline"><thead><tr><th data-field="happens">When</th><th data-field="game">TCG</th><th data-field="headline">What</th><th data-field="verified">Checked</th></tr></thead><tbody></tbody></table>
-        <div class="ch-empty" hidden>Nothing official dated ahead.</div>
+        <div class="ch-empty" hidden>Nothing official dated ahead matches.</div>
       </div>
     </article>
     <section aria-label="All pages">
@@ -1027,6 +1044,23 @@ const kwTags = (hits) => {
   if (!tags.length) return null;
   const w = el('div', 'kw-tags'); tags.forEach((x) => w.appendChild(x)); return w;
 };
+// Which highlight kinds and product types a row carries (same reading as the tags under each item).
+const KWROW = new WeakMap();
+const rowKW = (r) => {
+  const kd = dash.data('keywords'); let c = KWROW.get(r);
+  if (c && c.src === kd.data) return c;
+  const kinds = new Set(), prods = new Set();
+  kwHits(r.headline || '', r.game).all.forEach((h) => {
+    if (h.kind !== 'product') kinds.add(h.kind);
+    if (!h.row) return;
+    if (h.row.set) kinds.add(h.row.set_kind || (['set', 'extra'].includes(h.row.kind) ? h.row.kind : 'set'));
+    const pr = h.row.kind === 'product' ? (h.row.product || h.row.term) : h.row.product;
+    if (pr) prods.add(pr);
+  });
+  c = { src: kd.data, kinds, prods }; KWROW.set(r, c); return c;
+};
+const hmPick = () => { const p = dash.params(); return { kind: KW_COLOR[p.hk] && p.hk !== 'product' ? p.hk : 'all', prod: p.hp || 'all' }; };
+const hmOk = (r, f, skip) => { const k = rowKW(r); return (skip === 'kind' || f.kind === 'all' || k.kinds.has(f.kind)) && (skip === 'prod' || f.prod === 'all' || k.prods.has(f.prod)); };
 const linkHL = (td, text, url, game) => {
   const holder = url ? el('a') : el('span', 'ch-nolink');
   if (url) { holder.href = url; holder.target = '_blank'; holder.rel = 'noopener noreferrer'; }
@@ -1163,7 +1197,9 @@ function drawDeals(rows) {
   // For the scan: products of every live deal before the market cap (so their market price gets looked up), and the deals shown.
   CG.dealProducts = rows.filter((r) => dealLive(r) && dealOf(r, true)).map(anProduct).filter(Boolean).map(anDesc);
   CG.deals = deals.map(({ r, d }) => ({ headline: r.headline, game: r.game, where: r.where, url: r.url, price: d.price, msrp: d.msrp, label: d.label, cls: d.cls, limit: d.limit, room: d.room, market: d.market, tier: d.tier, tier_name: d.t.name, pill: dealPill(d, false), source: r.source || 'news' }));
-  list.replaceChildren(...deals.map(({ r, d }) => {
+  const hf = hmPick(), shown = deals.filter((x) => hmOk(x.r, hf));
+  window.__hmDeals = { all: deals.map((x) => x.r), shown: shown.length };
+  list.replaceChildren(...shown.map(({ r, d }) => {
     const li = el('li', 'has-tier t-' + d.tier + (d.t.name === 'Common' ? ' is-common' : ''));
     const hits = linkHL(li, r.headline, r.url, r.game);
     const meta = el('div', 'd-meta');
@@ -1181,9 +1217,9 @@ function drawDeals(rows) {
     return li;
   }));
   // Common deals (at market or under $5 off) are folded behind a button so the better tiers stand out.
-  const nCommon = deals.filter((x) => x.d.t.name === 'Common').length, nBetter = deals.length - nCommon;
-  if (!nBetter) window.__cgCommon = true;
-  list.classList.toggle('show-common', !!window.__cgCommon);
+  const nCommon = shown.filter((x) => x.d.t.name === 'Common').length, nBetter = shown.length - nCommon;
+  if (deals.length && !shown.length) list.appendChild(el('li', 'd-none', 'No deals match these filters.'));
+  list.classList.toggle('show-common', !!window.__cgCommon || !nBetter);
   if (nCommon && nBetter) {
     const more = el('li', 'd-more'), btn = el('button', null, window.__cgCommon ? 'Hide ' + nCommon + ' Common deals' : 'Show ' + nCommon + ' more · Common deals (at market or less than $5 under)');
     btn.type = 'button'; btn.setAttribute('aria-expanded', String(!!window.__cgCommon));
@@ -1191,7 +1227,7 @@ function drawDeals(rows) {
     more.appendChild(btn); list.appendChild(more);
   }
   sec.hidden = deals.length === 0;
-  const nd = root.querySelector('#nav-deals'); if (nd) { nd.hidden = deals.length === 0; nd.textContent = '🔥 ' + (nBetter || deals.length); nd.title = deals.length + ' deals' + (nBetter ? ', ' + nCommon + ' of them Common' : ''); }
+  const nd = root.querySelector('#nav-deals'); if (nd) { nd.hidden = deals.length === 0; const nc = deals.filter((x) => x.d.t.name === 'Common').length, nb = deals.length - nc; nd.textContent = '🔥 ' + (nb || deals.length); nd.title = deals.length + ' deals' + (nb ? ', ' + nc + ' of them Common' : ''); }
 }
 
 // ---- Analytics: Top 20 most talked-about products ----
@@ -1368,6 +1404,7 @@ root.querySelector('#nav').addEventListener('click', (e) => {
   const seg = (id, key) => root.querySelectorAll(id + ' button').forEach((b) => b.addEventListener('click', () => dash.setParams({ [key]: b.dataset.v })));
   sel('#st-store', 'st'); seg('#st-kind', 'sk'); seg('#st-out', 'so');
   sel('#ev-series', 'es'); sel('#ev-where', 'ew'); seg('#ev-past', 'ep');
+  sel('#hm-prod', 'hp'); root.querySelectorAll('#hm-kind .ch-kchip').forEach((b) => b.addEventListener('click', () => dash.setParams({ hk: dash.params().hk === b.dataset.v ? 'all' : b.dataset.v })));
   root.addEventListener('click', (e) => { const b = e.target.closest('button[data-clear]'); if (!b) return; dash.setParams(b.dataset.clear === 'st' ? { game: 'all', st: 'all', sk: 'all', so: 'hide' } : { game: 'all', es: 'all', ew: 'all', ep: 'up' }); });
 })();
 // Fill a filter <select> with "label (count)" options, keeping the current pick even when it has no rows.
@@ -1620,7 +1657,19 @@ dash.onData(() => {
     const gameTag = (r) => tcgCell(r.game);
     const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
     const soon = all.filter((r) => r.channel === 'Official' && r.happens && new Date(r.happens) >= startOfToday).sort((a, b) => new Date(a.happens) - new Date(b.happens));
-    fillTable(root.querySelector('#coming-table'), soon, [
+    // Home filters: highlight kind + product type, applied to Deals and Coming up.
+    const hf = hmPick(), hmD = window.__hmDeals || { all: [], shown: 0 }, hmAll = hmD.all.concat(soon), soonShown = soon.filter((r) => hmOk(r, hf));
+    root.querySelectorAll('#hm-kind .ch-kchip').forEach((b) => {
+      const n = hmAll.filter((r) => hmOk(r, { kind: b.dataset.v, prod: hf.prod })).length;
+      b.setAttribute('aria-pressed', String(hf.kind === b.dataset.v)); b.disabled = !n && hf.kind !== b.dataset.v;
+      let c = b.querySelector('.n'); if (!c) { c = el('span', 'n'); b.appendChild(c); } c.textContent = String(n);
+    });
+    const pc = new Map(); hmAll.filter((r) => hmOk(r, hf, 'prod')).forEach((r) => rowKW(r).prods.forEach((x) => pc.set(x, (pc.get(x) || 0) + 1)));
+    fillSelect(root.querySelector('#hm-prod'), 'All product types', pc, hf.prod);
+    const hmOn = hf.kind !== 'all' || hf.prod !== 'all', hc = root.querySelector('#hm-count'); hc.replaceChildren();
+    if (hmOn) { hc.appendChild(el('b', null, String(hmD.shown))); hc.appendChild(document.createTextNode(' of ' + hmD.all.length + ' deals · ' + soonShown.length + ' of ' + soon.length + ' coming up')); const cb = el('button', null, 'Clear filters'); cb.type = 'button'; cb.addEventListener('click', () => dash.setParams({ hk: 'all', hp: 'all' })); hc.appendChild(cb); }
+    hc.hidden = !hmOn;
+    fillTable(root.querySelector('#coming-table'), soonShown, [
       (r) => el('td', 'ch-date', fmtWhen(r.happens)),
       gameTag,
       headline,
